@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { createReadStream, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, mkdirSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
@@ -10,8 +10,11 @@ const output = join(root, 'dist');
 const manifest = JSON.parse(readFileSync(join(output, 'manifest.json'), 'utf8'));
 const routes = new Set(manifest.routes);
 const assets = new Set(manifest.assets);
-const databasePath = resolve(process.env.OKEY_DATABASE || join(root, 'data', 'quotations.sqlite'));
-mkdirSync(dirname(databasePath), { recursive: true, mode: 0o700 });
+const onVercel = process.env.VERCEL === '1' || root.startsWith('/var/task/');
+const databasePath = onVercel
+  ? join(mkdtempSync('/tmp/okey-tuv-'), 'quotations.sqlite')
+  : resolve(process.env.OKEY_DATABASE || join(root, 'data', 'quotations.sqlite'));
+if (!onVercel) mkdirSync(dirname(databasePath), { recursive: true, mode: 0o700 });
 const database = new DatabaseSync(databasePath);
 database.exec(`
   PRAGMA busy_timeout = 5000;
